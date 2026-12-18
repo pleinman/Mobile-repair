@@ -1,0 +1,132 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 0. Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 1. Hardened global primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // 2. Entity validation helpers
+    function isValidOperationLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.details is string && data.details.size() <= 600 &&
+             data.status in ['SUCCESS', 'WARNING', 'ERROR', 'BLOCKED'];
+    }
+
+    function isValidFirmwareRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+             data.fileSizeBytes is int && data.fileSizeBytes >= 0 &&
+             data.sha256Hash is string && data.sha256Hash.size() == 64 &&
+             data.matchResult in ['MATCH', 'MISMATCH', 'UNCHECKED'] &&
+             (!('expectedSha256' in data) || (data.expectedSha256 is string && data.expectedSha256.size() <= 128));
+    }
+
+    function isValidDiagnosticSession(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.profileName is string && data.profileName.size() >= 1 && data.profileName.size() <= 100 &&
+             data.passedCount is int && data.passedCount >= 0 &&
+             data.totalCount is int && data.totalCount >= 1 && data.passedCount <= data.totalCount &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400;
+    }
+
+    // 3. User-scoped collections
+    match /users/{userId}/operation_logs/{logId} {
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       incoming().keys().hasAll(['userId', 'category', 'title', 'details', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'category', 'title', 'details', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidOperationLog(incoming(), userId) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       isValidOperationLog(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'details', 'status', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+
+    match /users/{userId}/firmware_verifications/{recordId} {
+      allow get: if isOwner(userId) && isValidId(recordId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       incoming().keys().hasAll(['userId', 'fileName', 'fileSizeBytes', 'sha256Hash', 'matchResult', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fileName', 'fileSizeBytes', 'sha256Hash', 'expectedSha256', 'matchResult', 'createdAt', 'updatedAt']) &&
+                       isValidFirmwareRecord(incoming(), userId) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       isValidFirmwareRecord(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['expectedSha256', 'matchResult', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(recordId);
+    }
+
+    match /users/{userId}/diagnostic_sessions/{sessionId} {
+      allow get: if isOwner(userId) && isValidId(sessionId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(sessionId) &&
+                       incoming().keys().hasAll(['userId', 'profileName', 'passedCount', 'totalCount', 'summary', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'profileName', 'passedCount', 'totalCount', 'summary', 'createdAt', 'updatedAt']) &&
+                       isValidDiagnosticSession(incoming(), userId) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(sessionId) &&
+                       isValidDiagnosticSession(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['passedCount', 'totalCount', 'summary', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(sessionId);
+    }
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "entities": {
+    "CloudOperationLog": {
+      "title": "CloudOperationLog",
+      "description": "Journal d'opération de diagnostic ou de maintenance synchronisé par utilisateur.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID Firebase du propriétaire." },
+        "category": { "type": "string", "description": "Catégorie d'opération (DEVICE_SCAN, USB_OTG, etc.)." },
+        "title": { "type": "string", "description": "Titre court de l'opération." },
+        "details": { "type": "string", "description": "Détails techniques de l'opération." },
+        "status": { "type": "string", "enum": ["SUCCESS", "WARNING", "ERROR", "BLOCKED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Horodatage serveur via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Horodatage serveur de mise à jour." }
+      },
+      "required": ["userId", "category", "title", "details", "status", "createdAt", "updatedAt"]
+    },
+    "CloudFirmwareRecord": {
+      "title": "CloudFirmwareRecord",
+      "description": "Enregistrement de vérification d'intégrité SHA-256 de firmware.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID Firebase du propriétaire." },
+        "fileName": { "type": "string", "description": "Nom du fichier firmware vérifié." },
+        "fileSizeBytes": { "type": "integer", "description": "Taille du fichier en octets." },
+        "sha256Hash": { "type": "string", "description": "Empreinte SHA-256 calculée (64 caractères hexadécimaux)." },
+        "expectedSha256": { "type": "string", "description": "Empreinte SHA-256 officielle attendue (optionnelle)." },
+        "matchResult": { "type": "string", "enum": ["MATCH", "MISMATCH", "UNCHECKED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Horodatage serveur via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Horodatage serveur de mise à jour." }
+      },
+      "required": ["userId", "fileName", "fileSizeBytes", "sha256Hash", "matchResult", "createdAt", "updatedAt"]
+    },
+    "CloudDiagnosticSession": {
+      "title": "CloudDiagnosticSession",
+      "description": "Session de diagnostic matériel ou constructeur enregistrée.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID Firebase du propriétaire." },
+        "profileName": { "type": "string", "description": "Nom du profil constructeur ou test matériel." },
+        "passedCount": { "type": "integer", "description": "Nombre de points de contrôle validés." },
+        "totalCount": { "type": "integer", "description": "Nombre total de points de contrôle." },
+        "summary": { "type": "string", "description": "Résumé de la session." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Horodatage serveur via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Horodatage serveur de mise à jour." }
+      },
+      "required": ["userId", "profileName", "passedCount", "totalCount", "summary", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/operation_logs/{logId}": {
+      "schema": { "$ref": "#/entities/CloudOperationLog" },
+      "description": "Journaux d'opérations privés isolés par utilisateur."
+    },
+    "/users/{userId}/firmware_verifications/{recordId}": {
+      "schema": { "$ref": "#/entities/CloudFirmwareRecord" },
+      "description": "Historique privé des vérifications SHA-256 de firmwares."
+    },
+    "/users/{userId}/diagnostic_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CloudDiagnosticSession" },
+      "description": "Sessions privées de diagnostics constructeurs."
+    }
+  }
+}

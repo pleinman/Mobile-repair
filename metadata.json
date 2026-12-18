@@ -1,0 +1,6 @@
+{
+  "name": "MobileRepair Pro",
+  "description": "Suite professionnelle hors ligne de diagnostic matériel, inspection USB OTG, vérification SHA-256 de firmwares et maintenance Android autorisée.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
